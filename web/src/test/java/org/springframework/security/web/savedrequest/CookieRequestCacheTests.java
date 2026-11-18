@@ -142,6 +142,25 @@ public class CookieRequestCacheTests {
 	}
 
 	@Test
+	public void getRequestWhenCookieIsNotValidBase64ThenReturnsNull() {
+		CookieRequestCache cookieRequestCache = new CookieRequestCache();
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.setCookies(new Cookie(DEFAULT_COOKIE_NAME, "123^456"));
+		SavedRequest savedRequest = cookieRequestCache.getRequest(request, new MockHttpServletResponse());
+		assertThat(savedRequest).isNull();
+	}
+
+	@Test
+	public void getMatchingRequestWhenCookieIsNotValidBase64ThenReturnsNull() {
+		CookieRequestCache cookieRequestCache = new CookieRequestCache();
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.setCookies(new Cookie(DEFAULT_COOKIE_NAME, "%%%not-base64%%%"));
+		HttpServletRequest matchingRequest = cookieRequestCache.getMatchingRequest(request,
+				new MockHttpServletResponse());
+		assertThat(matchingRequest).isNull();
+	}
+
+	@Test
 	public void matchingRequestWhenRequestDoesNotContainSavedRequestCookieThenReturnsNull() {
 		CookieRequestCache cookieRequestCache = new CookieRequestCache();
 		MockHttpServletResponse response = new MockHttpServletResponse();
