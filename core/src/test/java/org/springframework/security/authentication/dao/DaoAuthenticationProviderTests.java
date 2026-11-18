@@ -1,5 +1,6 @@
 /*
  * Copyright 2004, 2005, 2006 Acegi Technology Pty Limited
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,6 +39,7 @@ import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.userdetails.PasswordEncodedUser;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsChecker;
 import org.springframework.security.core.userdetails.UserDetailsPasswordService;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -57,7 +59,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyZeroInteractions;
@@ -414,6 +418,38 @@ public class DaoAuthenticationProviderTests {
 		// ensure encoder invoked w/ non-null strings since PasswordEncoder impls may fail
 		// if encoded password is null
 		verify(encoder).matches(isA(String.class), isA(String.class));
+	}
+
+	// CVE-2026-22746: additional checks (password matching) must also run for
+	// disabled/locked/expired users so that timing does not reveal account state
+	@Test
+	public void authenticateWhenPreAuthenticationChecksFailThenStillMatchesPasswordAndThrowsOriginal() {
+		UsernamePasswordAuthenticationToken token = UsernamePasswordAuthenticationToken.unauthenticated("rod", "koala");
+		PasswordEncoder encoder = mock(PasswordEncoder.class);
+		given(encoder.matches(anyString(), anyString())).willReturn(false);
+		UserDetailsChecker preChecks = mock(UserDetailsChecker.class);
+		willThrow(new DisabledException("User is disabled")).given(preChecks).check(any(UserDetails.class));
+		DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+		provider.setPasswordEncoder(encoder);
+		provider.setUserDetailsService(new MockUserDetailsServiceUserRod());
+		provider.setPreAuthenticationChecks(preChecks);
+		assertThatExceptionOfType(DisabledException.class).isThrownBy(() -> provider.authenticate(token));
+		verify(encoder).matches(isA(String.class), isA(String.class));
+	}
+
+	@Test
+	public void authenticateWhenPreAuthenticationChecksFailAndAlwaysPerformDisabledThenDoesNotMatchPassword() {
+		UsernamePasswordAuthenticationToken token = UsernamePasswordAuthenticationToken.unauthenticated("rod", "koala");
+		PasswordEncoder encoder = mock(PasswordEncoder.class);
+		UserDetailsChecker preChecks = mock(UserDetailsChecker.class);
+		willThrow(new LockedException("User is locked")).given(preChecks).check(any(UserDetails.class));
+		DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+		provider.setPasswordEncoder(encoder);
+		provider.setUserDetailsService(new MockUserDetailsServiceUserRod());
+		provider.setPreAuthenticationChecks(preChecks);
+		provider.setAlwaysPerformAdditionalChecksOnUser(false);
+		assertThatExceptionOfType(LockedException.class).isThrownBy(() -> provider.authenticate(token));
+		verify(encoder, never()).matches(any(), any());
 	}
 
 	@Test
