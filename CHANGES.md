@@ -24,3 +24,7 @@ Applications should validate password length (at most 72 bytes in UTF-8) before 
   thrown is unchanged (the pre-authentication failure such as `DisabledException`/`LockedException`; an
   `AuthenticationException` from the additional checks is swallowed). Subclasses whose additional checks have side
   effects now see them for such users; call `setAlwaysPerformAdditionalChecksOnUser(false)` to restore the old behaviour.
+| web/src/main/java/org/springframework/security/web/savedrequest/CookieRequestCache.java | Store only the relative URI in the REDIRECT_URI cookie; ignore cookie values that are not relative paths; take scheme/host/port from the current request; UTF-8 encoding | CVE-2026-41706 |
+| web/src/main/java/org/springframework/security/web/server/savedrequest/CookieServerRequestCache.java | Ignore cookie values that are not relative paths; UTF-8 encoding | CVE-2026-41706 |
+
+Behaviour changes (CVE-2026-41706): REDIRECT_URI cookies holding an absolute or protocol-relative URL (e.g. issued by an earlier version) are ignored, so the user lands on the default target once. New cookies hold only path and query.
