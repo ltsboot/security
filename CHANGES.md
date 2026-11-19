@@ -14,3 +14,13 @@ Behaviour changes (CVE-2025-22228): `BCryptPasswordEncoder.encode()` and `BCrypt
 Applications should validate password length (at most 72 bytes in UTF-8) before calling `PasswordEncoder#encode` and show a validation error instead of letting the `IllegalArgumentException` surface as an HTTP 500 (e.g. 25+ CJK characters already exceed 72 bytes).
 | web/src/main/java/org/springframework/security/web/util/OnCommittedResponseWrapper.java | Override setHeader/setIntHeader/addIntHeader to track Content-Length | CVE-2026-22732 |
 | web/src/test/java/org/springframework/security/web/util/OnCommittedResponseWrapperTests.java | Regression tests for Content-Length via setHeader/setIntHeader/addIntHeader | CVE-2026-22732 |
+| core/src/main/java/org/springframework/security/authentication/dao/AbstractUserDetailsAuthenticationProvider.java | Run `additionalAuthenticationChecks` (password matching) even when pre-authentication checks fail; new `setAlwaysPerformAdditionalChecksOnUser` (default `true`) | CVE-2026-22746 |
+| core/src/test/java/org/springframework/security/authentication/dao/DaoAuthenticationProviderTests.java | Regression tests for the above | CVE-2026-22746 |
+
+### Behaviour changes
+
+- CVE-2026-22746: for disabled, locked or expired users, `AbstractUserDetailsAuthenticationProvider` now also invokes
+  `additionalAuthenticationChecks` (for `DaoAuthenticationProvider`: password hashing) before throwing. The exception
+  thrown is unchanged (the pre-authentication failure such as `DisabledException`/`LockedException`; an
+  `AuthenticationException` from the additional checks is swallowed). Subclasses whose additional checks have side
+  effects now see them for such users; call `setAlwaysPerformAdditionalChecksOnUser(false)` to restore the old behaviour.
