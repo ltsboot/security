@@ -1,5 +1,5 @@
 ^\Q/*\E$
-^\Q * Copyright \E(20\d\d(-20\d\d)?(, \d\d\d\d)*\ (Acegi Technology Pty Limited|the original author or authors.)|20\d\d(-20\d\d)? the ltsboot contributors\.)$
+^\Q * Copyright \E(20\d\d(-20\d\d|-present)?(, \d\d\d\d)*\ (Acegi Technology Pty Limited|the original author or authors.)|20\d\d(-20\d\d)? the ltsboot contributors\.)$
 ^\Q * Modifications Copyright \E20\d\d(-20\d\d)?\Q the ltsboot contributors.\E$
 ^\Q *\E$
 ^\Q * Licensed under the Apache License, Version 2.0 (the "License");\E$

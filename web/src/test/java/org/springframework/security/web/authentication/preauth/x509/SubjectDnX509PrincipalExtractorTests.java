@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2020 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -72,6 +73,14 @@ public class SubjectDnX509PrincipalExtractorTests {
 	public void defaultCNPatternReturnsPrincipalAtEndOfDNString() throws Exception {
 		Object principal = this.extractor.extractPrincipal(X509TestUtils.buildTestCertificateWithCnAtEnd());
 		assertThat(principal).isEqualTo("Duke");
+	}
+
+	// CVE-2026-47838: documents why this extractor is deprecated; compare with
+	// SubjectX500PrincipalExtractorTests#extractWhenDnEmbeddedInCnThenExtractsPrincipalName
+	@Test
+	public void defaultCNPatternReadsCnEmbeddedInOtherRdnValue() throws Exception {
+		Object principal = this.extractor.extractPrincipal(X509TestUtils.buildTestCertficateWithEmbeddedDn());
+		assertThat(principal).isEqualTo("duke");
 	}
 
 	@Test

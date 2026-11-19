@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,11 +17,15 @@
 
 package org.springframework.security.config.web.server;
 
+import java.security.Principal;
+import java.security.cert.X509Certificate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+
+import javax.security.auth.x500.X500Principal;
 
 import org.apache.http.HttpHeaders;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,11 +33,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import reactor.core.publisher.Mono;
 import reactor.test.publisher.TestPublisher;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.server.reactive.SslInfo;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.config.annotation.web.reactive.ServerHttpSecurityConfigurationBuilder;
@@ -473,6 +482,31 @@ public class ServerHttpSecurityTests {
 		SecurityWebFilterChain securityWebFilterChain = this.http.build();
 		WebFilter x509WebFilter = securityWebFilterChain.getWebFilters().filter(this::isX509Filter).blockFirst();
 		assertThat(x509WebFilter).isNotNull();
+	}
+
+	// CVE-2026-47838
+	@Test
+	public void x509WhenDefaultPrincipalExtractorThenUsesMostSpecificCn() throws Exception {
+		this.http.x509(withDefaults());
+		SecurityWebFilterChain securityWebFilterChain = this.http.build();
+		WebFilter x509WebFilter = securityWebFilterChain.getWebFilters().filter(this::isX509Filter).blockFirst();
+		ServerX509AuthenticationConverter converter = (ServerX509AuthenticationConverter) ReflectionTestUtils
+				.getField(x509WebFilter, "authenticationConverter");
+		X500Principal subject = new X500Principal("CN=luke,OU=\"CN=duke,\",O=Example Corp,C=US");
+		X509Certificate certificate = mock(X509Certificate.class);
+		given(certificate.getSubjectX500Principal()).willReturn(subject);
+		// getSubjectDN() renders the most specific RDN last, as
+		// sun.security.x509.X500Name does
+		Principal subjectDn = mock(Principal.class);
+		Mockito.lenient().when(subjectDn.getName()).thenReturn("C=US, O=Example Corp, OU=\"CN=duke,\", CN=luke");
+		Mockito.lenient().when(certificate.getSubjectDN()).thenReturn(subjectDn);
+		SslInfo sslInfo = mock(SslInfo.class);
+		given(sslInfo.getPeerCertificates()).willReturn(new X509Certificate[] { certificate });
+		MockServerHttpRequest.BaseBuilder<?> request = MockServerHttpRequest.get("/");
+		request.sslInfo(sslInfo);
+		MockServerWebExchange exchange = MockServerWebExchange.from(request.build());
+		Authentication authentication = converter.convert(exchange).block();
+		assertThat(authentication.getPrincipal()).isEqualTo("luke");
 	}
 
 	@Test
