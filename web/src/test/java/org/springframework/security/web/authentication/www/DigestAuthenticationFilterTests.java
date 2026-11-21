@@ -1,5 +1,6 @@
 /*
  * Copyright 2004, 2005, 2006 Acegi Technology Pty Limited
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +18,7 @@
 package org.springframework.security.web.authentication.www;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Map;
 
 import javax.servlet.Filter;
@@ -31,6 +33,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import org.springframework.asm.ClassReader;
+import org.springframework.asm.ClassVisitor;
+import org.springframework.asm.MethodVisitor;
+import org.springframework.asm.Opcodes;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -411,6 +417,39 @@ public class DigestAuthenticationFilterTests {
 				.isEqualTo(AuthorityUtils.createAuthorityList("ROLE_ONE", "ROLE_TWO"));
 		verify(securityContextRepository).saveContext(contextArg.capture(), eq(this.request), eq(response));
 		assertThat(contextArg.getValue().getAuthentication().getName()).isEqualTo(USERNAME);
+	}
+
+	/**
+	 * The digest response and the nonce signature must be compared in constant time.
+	 * Timing is not reliably observable in a unit test, so assert that the filter
+	 * compares via {@code MessageDigest.isEqual} and that the nonce validation in
+	 * {@code DigestData} delegates to the filter's constant-time helper.
+	 */
+	@Test
+	public void sensitiveValuesAreComparedInConstantTime() throws IOException {
+		assertThat(callsMethod("DigestAuthenticationFilter.class", "java/security/MessageDigest", "isEqual")).isTrue();
+		assertThat(callsMethod("DigestAuthenticationFilter$DigestData.class",
+				"org/springframework/security/web/authentication/www/DigestAuthenticationFilter", "access$")).isTrue();
+	}
+
+	private static boolean callsMethod(String classFile, String expectedOwner, String namePrefix) throws IOException {
+		boolean[] found = new boolean[1];
+		try (InputStream in = DigestAuthenticationFilter.class.getResourceAsStream(classFile)) {
+			new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+				@Override
+				public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+					return new MethodVisitor(Opcodes.ASM9) {
+						@Override
+						public void visitMethodInsn(int op, String owner, String n, String d, boolean itf) {
+							if (owner.equals(expectedOwner) && n.startsWith(namePrefix)) {
+								found[0] = true;
+							}
+						}
+					};
+				}
+			}, ClassReader.SKIP_DEBUG);
+		}
+		return found[0];
 	}
 
 }

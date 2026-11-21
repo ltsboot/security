@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2016 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,10 +17,17 @@
 
 package org.springframework.security.core.token;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.security.SecureRandom;
 import java.util.Date;
 
 import org.junit.jupiter.api.Test;
+
+import org.springframework.asm.ClassReader;
+import org.springframework.asm.ClassVisitor;
+import org.springframework.asm.MethodVisitor;
+import org.springframework.asm.Opcodes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -96,6 +104,33 @@ public class KeyBasedPersistenceTokenServiceTests {
 		String fake = goodToken.getKey().toUpperCase();
 		Token token = new DefaultToken(fake, new Date().getTime(), "");
 		assertThatIllegalArgumentException().isThrownBy(() -> service.verifyToken(token.getKey()));
+	}
+
+	/**
+	 * The key signature must be compared in constant time. Timing is not reliably
+	 * observable in a unit test, so assert that the class compares via
+	 * {@code MessageDigest.isEqual} rather than {@code String.equals} on the signature.
+	 */
+	@Test
+	public void verifyTokenUsesConstantTimeComparison() throws IOException {
+		boolean[] calls = new boolean[1];
+		try (InputStream in = KeyBasedPersistenceTokenService.class
+				.getResourceAsStream("KeyBasedPersistenceTokenService.class")) {
+			new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+				@Override
+				public MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+					return new MethodVisitor(Opcodes.ASM9) {
+						@Override
+						public void visitMethodInsn(int op, String owner, String n, String d, boolean itf) {
+							if (owner.equals("java/security/MessageDigest") && n.equals("isEqual")) {
+								calls[0] = true;
+							}
+						}
+					};
+				}
+			}, ClassReader.SKIP_DEBUG);
+		}
+		assertThat(calls[0]).isTrue();
 	}
 
 }

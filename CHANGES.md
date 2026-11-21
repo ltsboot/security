@@ -34,6 +34,9 @@ All files changed relative to the base tag are listed here.
 | saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2LogoutRequestFilter.java | HTML-escape the form action (SLO response location) in the POST binding page | CVE-2026-41003 |
 | saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2RelyingPartyInitiatedLogoutSuccessHandler.java | HTML-escape the form action (SLO location) in the POST binding page | CVE-2026-41003 |
 | saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/servlet/filter/Saml2WebSsoAuthenticationRequestFilterTests.java, saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2LogoutRequestFilterTests.java, saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2RelyingPartyInitiatedLogoutSuccessHandlerTests.java | Regression tests: a malicious action URL is escaped in the generated HTML | CVE-2026-41003 |
+| web/src/main/java/org/springframework/security/web/authentication/www/DigestAuthenticationFilter.java | Compare the digest response and the nonce signature in constant time (private `isEqual` helper over `MessageDigest.isEqual`); no new public API (upstream 475af0d3db adds public `Utf8#isEqual` instead) | CVE-2026-59276 |
+| core/src/main/java/org/springframework/security/core/token/KeyBasedPersistenceTokenService.java | Compare the key signature in constant time (private `isEqual` helper; upstream bbc6273abf) | CVE-2026-59276 |
+| web/src/test/java/org/springframework/security/web/authentication/www/DigestAuthenticationFilterTests.java, core/src/test/java/org/springframework/security/core/token/KeyBasedPersistenceTokenServiceTests.java | Bytecode-level regression guards that the comparisons use `MessageDigest.isEqual` | CVE-2026-59276 |
 
 ### Behaviour changes
 
@@ -56,6 +59,8 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-40988**: SAML 2.0 REDIRECT-binding payloads (login `SAMLResponse`, logout request/response, AuthnRequest parsing) that inflate to more than 1 MiB are now rejected (`Saml2Exception`; `Saml2AuthenticationException` from `Saml2AuthenticationTokenConverter`) instead of being inflated without bound. Legitimate SAML messages are far below this limit; the limit is not configurable.
 
 ### Security notices
+
+- **CVE-2026-59276**: no functional change for valid input; `DigestAuthenticationFilter` (digest response, nonce signature) and `KeyBasedPersistenceTokenService` (key signature) now compare in constant time. Unlike upstream no public `Utf8#isEqual` is added to `spring-security-crypto`. `CsrfChannelInterceptor` (spring-security-messaging) still uses `String.equals` for the CSRF token (not changed by upstream either).
 
 #### Security notice — CVE-2026-47838 (mitigated, not closed by default for servlet)
 
