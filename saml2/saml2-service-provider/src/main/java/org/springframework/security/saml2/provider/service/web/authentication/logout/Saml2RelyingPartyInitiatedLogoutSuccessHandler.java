@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -145,7 +146,7 @@ public final class Saml2RelyingPartyInitiatedLogoutSuccessHandler implements Log
 		html.append("        </noscript>\n");
 		html.append("        \n");
 		html.append("        <form action=\"");
-		html.append(location);
+		html.append(HtmlUtils.htmlEscape(location));
 		html.append("\" method=\"post\">\n");
 		html.append("            <div>\n");
 		html.append("                <input type=\"hidden\" name=\"SAMLRequest\" value=\"");

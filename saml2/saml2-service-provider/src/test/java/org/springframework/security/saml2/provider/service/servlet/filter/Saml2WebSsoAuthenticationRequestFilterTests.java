@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -202,6 +203,24 @@ public class Saml2WebSsoAuthenticationRequestFilterTests {
 				.contains("<form action=\"https://sso-url.example.com/IDP/SSO\" method=\"post\">")
 				.contains("<input type=\"hidden\" name=\"SAMLRequest\"")
 				.contains("value=\"" + relayStateEncoded + "\"");
+	}
+
+	@Test
+	public void doFilterWhenPostAndMaliciousAuthenticationRequestUriThenActionIsHtmlEscaped() throws Exception {
+		String maliciousUri = "https://sso-url.example.com/IDP/SSO\"><script>alert(1)</script>";
+		RelyingPartyRegistration registration = this.rpBuilder
+				.assertingPartyDetails((asserting) -> asserting.singleSignOnServiceBinding(Saml2MessageBinding.POST))
+				.build();
+		Saml2AuthenticationRequestContext context = authenticationRequestContext()
+				.relyingPartyRegistration(registration).build();
+		Saml2PostAuthenticationRequest request = Saml2PostAuthenticationRequest
+				.withAuthenticationRequestContext(context).samlRequest("request").authenticationRequestUri(maliciousUri)
+				.build();
+		given(this.resolver.resolve(any())).willReturn(context);
+		given(this.factory.createPostAuthenticationRequest(any())).willReturn(request);
+		this.filter.doFilterInternal(this.request, this.response, this.filterChain);
+		assertThat(this.response.getContentAsString()).doesNotContain("<script>alert(1)</script>")
+				.contains("action=\"" + HtmlUtils.htmlEscape(maliciousUri) + "\"");
 	}
 
 	@Test

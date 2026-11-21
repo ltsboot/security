@@ -27,6 +27,10 @@ All files changed relative to the base tag are listed here.
 | ldap/.../server/UnboundIdContainer.java | Embedded UnboundID listener bound to the loopback address instead of all interfaces | CVE-2026-59270 |
 | ldap/src/integration-test/.../UnboundIdContainerTests.java | Regression test: listener address is a loopback address | CVE-2026-59270 |
 | config/.../ldap/LdapServerBeanDefinitionParser.java, EmbeddedLdapServerContextSourceFactoryBean.java, annotation/.../LdapAuthenticationProviderConfigurer.java | Default-port probe `ServerSocket` bound to loopback (consistent with the container) | CVE-2026-59270 |
+| saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/servlet/filter/Saml2WebSsoAuthenticationRequestFilter.java | HTML-escape the form action (asserting-party SSO location) in the auto-submitting POST binding page | CVE-2026-41003 |
+| saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2LogoutRequestFilter.java | HTML-escape the form action (SLO response location) in the POST binding page | CVE-2026-41003 |
+| saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2RelyingPartyInitiatedLogoutSuccessHandler.java | HTML-escape the form action (SLO location) in the POST binding page | CVE-2026-41003 |
+| saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/servlet/filter/Saml2WebSsoAuthenticationRequestFilterTests.java, saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2LogoutRequestFilterTests.java, saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2RelyingPartyInitiatedLogoutSuccessHandlerTests.java | Regression tests: a malicious action URL is escaped in the generated HTML | CVE-2026-41003 |
 
 ### Behaviour changes
 
@@ -59,3 +63,4 @@ New public API `SubjectX500PrincipalExtractor` (`@since 5.7.14.1`), RDN-based an
   `SubjectX500PrincipalExtractor`.
 - Behaviour change (reactive): `ServerHttpSecurity.x509()` now defaults to `SubjectX500PrincipalExtractor`; principal names may differ
   for unusual DNs (e.g. a CN embedded in another RDN value, multiple CNs: the most specific, left-most CN is returned).
+- Behaviour change (CVE-2026-41003): the SAML POST-binding form `action` is now HTML-escaped (`&` becomes `&amp;`, quotes/angle brackets become entities); browsers decode this back, so legitimate URLs behave identically.
