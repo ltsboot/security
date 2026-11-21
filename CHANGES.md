@@ -24,6 +24,10 @@ All files changed relative to the base tag are listed here.
 | config/.../web/server/ServerHttpSecurityTests.java | Regression test: reactive default resolves the correct CN for a crafted DN | CVE-2026-47838 |
 | etc/checkstyle/header.txt | Build config: the original-authors copyright alternative also accepts `20\d\d-present` so the upstream header `2004-present` of the new class can be kept verbatim | CVE-2026-47838 |
 | web/src/main/java/org/springframework/security/web/savedrequest/CookieRequestCache.java | Ignore a REDIRECT_URI cookie that is not valid Base64 (return no saved request instead of throwing IllegalArgumentException) | HARDEN-3 |
+| saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/servlet/filter/Saml2WebSsoAuthenticationRequestFilter.java | HTML-escape the form action (asserting-party SSO location) in the auto-submitting POST binding page | CVE-2026-41003 |
+| saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2LogoutRequestFilter.java | HTML-escape the form action (SLO response location) in the POST binding page | CVE-2026-41003 |
+| saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2RelyingPartyInitiatedLogoutSuccessHandler.java | HTML-escape the form action (SLO location) in the POST binding page | CVE-2026-41003 |
+| saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/servlet/filter/Saml2WebSsoAuthenticationRequestFilterTests.java, saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2LogoutRequestFilterTests.java, saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/web/authentication/logout/Saml2RelyingPartyInitiatedLogoutSuccessHandlerTests.java | Regression tests: a malicious action URL is escaped in the generated HTML | CVE-2026-41003 |
 
 ### Behaviour changes
 
@@ -54,3 +58,4 @@ New public API `SubjectX500PrincipalExtractor` (`@since 5.7.14.1`), RDN-based an
   `SubjectX500PrincipalExtractor`.
 - Behaviour change (reactive): `ServerHttpSecurity.x509()` now defaults to `SubjectX500PrincipalExtractor`; principal names may differ
   for unusual DNs (e.g. a CN embedded in another RDN value, multiple CNs: the most specific, left-most CN is returned).
+- Behaviour change (CVE-2026-41003): the SAML POST-binding form `action` is now HTML-escaped (`&` becomes `&amp;`, quotes/angle brackets become entities); browsers decode this back, so legitimate URLs behave identically.
