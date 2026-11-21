@@ -29,6 +29,7 @@ import org.opensaml.saml.saml2.core.LogoutRequest;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.saml2.Saml2Exception;
+import org.springframework.security.saml2.core.Saml2Error;
 import org.springframework.security.saml2.core.Saml2ErrorCodes;
 import org.springframework.security.saml2.core.Saml2ParameterNames;
 import org.springframework.security.saml2.core.TestSaml2X509Credentials;
@@ -76,6 +77,38 @@ public class OpenSamlLogoutRequestValidatorTests {
 		Saml2LogoutValidatorResult result = this.manager.validate(parameters);
 		assertThat(result.hasErrors()).withFailMessage(() -> result.getErrors().toString()).isFalse();
 
+	}
+
+	@Test
+	public void handleWhenSignatureInvalidThenDoesNotDecryptNameId() {
+		RelyingPartyRegistration registration = encrypting(registration()).build();
+		LogoutRequest logoutRequest = TestOpenSamlObjects.assertingPartyLogoutRequestNameIdInEncryptedId(registration);
+		// signed with a credential the verifier does not trust; no decryption keys
+		// configured, so any decryption attempt would throw
+		TestOpenSamlObjects.signed(logoutRequest, TestSaml2X509Credentials.relyingPartyDecryptingCredential(),
+				registration.getAssertingPartyDetails().getEntityId());
+		Saml2LogoutRequest request = post(logoutRequest, registration);
+		Saml2LogoutRequestValidatorParameters parameters = new Saml2LogoutRequestValidatorParameters(request,
+				registration, authentication(registration));
+		Saml2LogoutValidatorResult result = this.manager.validate(parameters);
+		assertThat(result.getErrors()).extracting(Saml2Error::getErrorCode)
+				.containsOnly(Saml2ErrorCodes.INVALID_SIGNATURE);
+	}
+
+	@Test
+	public void handleWhenSignatureInvalidThenDoesNotValidateRequestFurther() {
+		RelyingPartyRegistration registration = registration().build();
+		LogoutRequest logoutRequest = TestOpenSamlObjects.assertingPartyLogoutRequest(registration);
+		logoutRequest.setDestination("https://wrong-destination.example");
+		logoutRequest.getNameID().setValue("someone-else");
+		TestOpenSamlObjects.signed(logoutRequest, TestSaml2X509Credentials.relyingPartyDecryptingCredential(),
+				registration.getAssertingPartyDetails().getEntityId());
+		Saml2LogoutRequest request = post(logoutRequest, registration);
+		Saml2LogoutRequestValidatorParameters parameters = new Saml2LogoutRequestValidatorParameters(request,
+				registration, authentication(registration));
+		Saml2LogoutValidatorResult result = this.manager.validate(parameters);
+		assertThat(result.getErrors()).extracting(Saml2Error::getErrorCode)
+				.containsOnly(Saml2ErrorCodes.INVALID_SIGNATURE);
 	}
 
 	@Test
