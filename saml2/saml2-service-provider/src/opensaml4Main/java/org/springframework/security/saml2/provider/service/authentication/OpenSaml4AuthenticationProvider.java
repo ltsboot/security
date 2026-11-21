@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -527,6 +528,11 @@ public final class OpenSaml4AuthenticationProvider implements AuthenticationProv
 
 		ResponseToken responseToken = new ResponseToken(response, token);
 		Saml2ResponseValidatorResult result = this.responseSignatureValidator.convert(responseToken);
+		if (result.hasErrors()) {
+			// do not decrypt or otherwise process content whose signature did not verify
+			Saml2Error first = result.getErrors().iterator().next();
+			throw createAuthenticationException(first.getErrorCode(), first.getDescription(), null);
+		}
 		if (responseSigned) {
 			this.responseElementsDecrypter.accept(responseToken);
 		}
@@ -538,8 +544,14 @@ public final class OpenSaml4AuthenticationProvider implements AuthenticationProv
 		boolean allAssertionsSigned = true;
 		for (Assertion assertion : response.getAssertions()) {
 			AssertionToken assertionToken = new AssertionToken(assertion, token);
-			result = result.concat(this.assertionSignatureValidator.convert(assertionToken));
+			Saml2ResponseValidatorResult assertionSignatureResult = this.assertionSignatureValidator
+					.convert(assertionToken);
+			result = result.concat(assertionSignatureResult);
 			allAssertionsSigned = allAssertionsSigned && assertion.isSigned();
+			if (assertionSignatureResult.hasErrors()) {
+				// do not decrypt or validate an assertion whose signature did not verify
+				continue;
+			}
 			if (responseSigned || assertion.isSigned()) {
 				this.assertionElementsDecrypter.accept(new AssertionToken(assertion, token));
 			}

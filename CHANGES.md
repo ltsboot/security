@@ -24,6 +24,9 @@ All files changed relative to the base tag are listed here.
 | config/.../web/server/ServerHttpSecurityTests.java | Regression test: reactive default resolves the correct CN for a crafted DN | CVE-2026-47838 |
 | etc/checkstyle/header.txt | Build config: the original-authors copyright alternative also accepts `20\d\d-present` so the upstream header `2004-present` of the new class can be kept verbatim | CVE-2026-47838 |
 | web/src/main/java/org/springframework/security/web/savedrequest/CookieRequestCache.java | Ignore a REDIRECT_URI cookie that is not valid Base64 (return no saved request instead of throwing IllegalArgumentException) | HARDEN-3 |
+| saml2/saml2-service-provider/src/opensaml3Main/.../OpenSamlAuthenticationProvider.java, saml2/saml2-service-provider/src/opensaml4Main/.../OpenSaml4AuthenticationProvider.java | `process()`: stop (throw the first error) when the response signature validation fails, and skip decryption/validation of an assertion whose signature validation failed, so nothing is decrypted before its signature is verified (ordering semantics of upstream 6.5.x e50c2a6a74; 5.7 has no `BaseOpenSamlAuthenticationProvider`) | CVE-2026-41694 |
+| saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/authentication/logout/OpenSamlLogoutRequestValidator.java, OpenSamlLogoutResponseValidator.java | `validate()`: verify the signature first and return only the signature errors if any, without decrypting the `EncryptedID` or validating issuer/destination/subject/status (as upstream cf06871200) | CVE-2026-41694 |
+| saml2/saml2-service-provider/src/{opensaml3Test,opensaml4Test,test}/.../OpenSaml(4)AuthenticationProviderTests.java, authentication/logout/OpenSamlLogout{Request,Response}ValidatorTests.java | Regression tests (no decryption/validation after an invalid signature); `authenticateWhenDecryptionKeysAreWrongThenThrowAuthenticationException` now uses a verifying registration | CVE-2026-41694 |
 
 ### Behaviour changes
 
@@ -40,6 +43,8 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-41706**: REDIRECT_URI cookies holding an absolute or protocol-relative URL (e.g. issued by an earlier version) are ignored, so the user lands on the default target once. New cookies hold only path and query.
 
 - **HARDEN-3**: a forged/malformed non-Base64 REDIRECT_URI cookie no longer causes HTTP 500; it is ignored. Merge after CVE-2026-41706 (same file, branch based on it).
+
+- **CVE-2026-41694**: SAML login (`OpenSamlAuthenticationProvider`, `OpenSaml4AuthenticationProvider`) and logout request/response validation now verify signatures before any decryption: a response whose signature fails is rejected immediately with its signature error (the `responseValidator`/`assertionValidator` and decrypters are not invoked), an assertion with an invalid signature is neither decrypted nor validated, and logout validators return only the signature errors (INVALID_SIGNATURE) instead of additionally reporting issuer/destination/subject errors or decryption failures. Custom decrypters therefore no longer run for unverified content.
 
 ### Security notices
 

@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +19,7 @@ package org.springframework.security.saml2.provider.service.authentication.logou
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.function.Consumer;
 
@@ -76,8 +78,13 @@ public class OpenSamlLogoutResponseValidator implements Saml2LogoutResponseValid
 		RelyingPartyRegistration registration = parameters.getRelyingPartyRegistration();
 		byte[] b = Saml2Utils.samlDecode(response.getSamlResponse());
 		LogoutResponse logoutResponse = parse(inflateIfRequired(response, b));
-		return Saml2LogoutValidatorResult.withErrors().errors(verifySignature(response, logoutResponse, registration))
-				.errors(validateRequest(logoutResponse, registration))
+		Collection<Saml2Error> signatureErrors = new ArrayList<>();
+		verifySignature(response, logoutResponse, registration).accept(signatureErrors);
+		if (!signatureErrors.isEmpty()) {
+			// do not process a response whose signature did not verify
+			return Saml2LogoutValidatorResult.withErrors().errors((errors) -> errors.addAll(signatureErrors)).build();
+		}
+		return Saml2LogoutValidatorResult.withErrors().errors(validateRequest(logoutResponse, registration))
 				.errors(validateLogoutRequest(logoutResponse, request.getId())).build();
 	}
 
