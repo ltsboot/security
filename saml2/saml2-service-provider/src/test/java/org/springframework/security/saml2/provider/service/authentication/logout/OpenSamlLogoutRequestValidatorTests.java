@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +19,7 @@ package org.springframework.security.saml2.provider.service.authentication.logou
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,6 +28,7 @@ import org.opensaml.core.xml.XMLObject;
 import org.opensaml.saml.saml2.core.LogoutRequest;
 
 import org.springframework.security.core.Authentication;
+import org.springframework.security.saml2.Saml2Exception;
 import org.springframework.security.saml2.core.Saml2ErrorCodes;
 import org.springframework.security.saml2.core.Saml2ParameterNames;
 import org.springframework.security.saml2.core.TestSaml2X509Credentials;
@@ -38,6 +41,7 @@ import org.springframework.security.saml2.provider.service.registration.Saml2Mes
 import org.springframework.security.saml2.provider.service.registration.TestRelyingPartyRegistrations;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * Tests for {@link OpenSamlLogoutRequestValidator}
@@ -158,6 +162,22 @@ public class OpenSamlLogoutRequestValidatorTests {
 				registration, authentication(registration));
 		Saml2LogoutValidatorResult result = this.manager.validate(parameters);
 		assertThat(result.hasErrors()).isFalse();
+	}
+
+	@Test
+	public void handleWhenRedirectBindingAndOversizedPayloadThenException() {
+		RelyingPartyRegistration registration = registration()
+				.assertingPartyDetails((party) -> party.singleLogoutServiceBinding(Saml2MessageBinding.REDIRECT))
+				.build();
+		byte[] b = new byte[1024 * 1024 + 1];
+		Arrays.fill(b, (byte) 56);
+		byte[] deflated = Saml2Utils.samlDeflate(new String(b, StandardCharsets.UTF_8));
+		Saml2LogoutRequest request = Saml2LogoutRequest.withRelyingPartyRegistration(registration)
+				.samlRequest(Saml2Utils.samlEncode(deflated)).build();
+		Saml2LogoutRequestValidatorParameters parameters = new Saml2LogoutRequestValidatorParameters(request,
+				registration, authentication(registration));
+		assertThatExceptionOfType(Saml2Exception.class).isThrownBy(() -> this.manager.validate(parameters))
+				.withStackTraceContaining("SAML payload exceeded maximum size");
 	}
 
 	private RelyingPartyRegistration.Builder registration() {

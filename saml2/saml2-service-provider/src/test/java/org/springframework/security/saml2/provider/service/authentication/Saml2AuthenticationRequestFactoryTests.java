@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2020 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,14 +17,18 @@
 
 package org.springframework.security.saml2.provider.service.authentication;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import org.springframework.security.saml2.Saml2Exception;
 import org.springframework.security.saml2.credentials.TestSaml2X509Credentials;
 import org.springframework.security.saml2.provider.service.registration.RelyingPartyRegistration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /**
  * Tests for {@link Saml2AuthenticationRequestFactory} default interface methods
@@ -48,6 +53,15 @@ public class Saml2AuthenticationRequestFactoryTests {
 		byte[] decoded = Saml2Utils.samlDecode(resultValue);
 		String inflated = Saml2Utils.samlInflate(decoded);
 		assertThat(inflated).isEqualTo(value);
+	}
+
+	@Test
+	public void samlInflateWhenOversizedPayloadThenException() {
+		byte[] b = new byte[1024 * 1024 + 1];
+		Arrays.fill(b, (byte) 56);
+		byte[] deflated = Saml2Utils.samlDeflate(new String(b, StandardCharsets.UTF_8));
+		assertThatExceptionOfType(Saml2Exception.class).isThrownBy(() -> Saml2Utils.samlInflate(deflated))
+				.withStackTraceContaining("SAML payload exceeded maximum size");
 	}
 
 	@Test
