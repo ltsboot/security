@@ -24,8 +24,13 @@ All files changed relative to the base tag are listed here.
 | config/.../web/server/ServerHttpSecurityTests.java | Regression test: reactive default resolves the correct CN for a crafted DN | CVE-2026-47838 |
 | etc/checkstyle/header.txt | Build config: the original-authors copyright alternative also accepts `20\d\d-present` so the upstream header `2004-present` of the new class can be kept verbatim | CVE-2026-47838 |
 | web/src/main/java/org/springframework/security/web/savedrequest/CookieRequestCache.java | Ignore a REDIRECT_URI cookie that is not valid Base64 (return no saved request instead of throwing IllegalArgumentException) | HARDEN-3 |
+| ldap/.../server/UnboundIdContainer.java | Embedded UnboundID listener bound to the loopback address instead of all interfaces | CVE-2026-59270 |
+| ldap/src/integration-test/.../UnboundIdContainerTests.java | Regression test: listener address is a loopback address | CVE-2026-59270 |
+| config/.../ldap/LdapServerBeanDefinitionParser.java, EmbeddedLdapServerContextSourceFactoryBean.java, annotation/.../LdapAuthenticationProviderConfigurer.java | Default-port probe `ServerSocket` bound to loopback (consistent with the container) | CVE-2026-59270 |
 
 ### Behaviour changes
+
+- **CVE-2026-59270**: the embedded UnboundID LDAP server (`UnboundIdContainer`, and so `<ldap-server>`, `EmbeddedLdapServerContextSourceFactoryBean`, `ldapAuthentication().contextSource().root(...)`) now listens on the loopback address only; it is no longer reachable from other hosts. Applications (typically dev/test) that connected to it remotely must use a real LDAP server or a non-embedded setup. The hard-coded admin bind (`uid=admin,ou=system` / `secret`) is kept, as upstream; it is now only reachable locally.
 
 - **CVE-2025-22228**: `BCryptPasswordEncoder.encode()` and `BCrypt.hashpw()` now throw `IllegalArgumentException` for passwords over 72 bytes. `matches()`/`checkpw()` on existing hashes still truncate and match (backwards compatibility, as upstream).
 
