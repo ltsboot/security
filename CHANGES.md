@@ -15,6 +15,9 @@ All files changed relative to the base tag are listed here.
 | core/src/main/java/org/springframework/security/authentication/dao/AbstractUserDetailsAuthenticationProvider.java | Run `additionalAuthenticationChecks` (password matching) even when pre-authentication checks fail; new `setAlwaysPerformAdditionalChecksOnUser` (default `true`) | CVE-2026-22746 |
 | core/src/test/java/org/springframework/security/authentication/dao/DaoAuthenticationProviderTests.java | Regression tests for the above | CVE-2026-22746 |
 | web/src/main/java/org/springframework/security/web/savedrequest/CookieRequestCache.java | Store only the relative URI in the REDIRECT_URI cookie; ignore cookie values that are not relative paths; take scheme/host/port from the current request; UTF-8 encoding | CVE-2026-41706 |
+| saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/authentication/Saml2Utils.java, authentication/logout/Saml2Utils.java, web/authentication/Saml2Utils.java, web/authentication/logout/Saml2Utils.java | `samlInflate` now writes through a new package-private `CappedOutputStream` that fails once the inflated payload exceeds 1 MiB (as upstream 6.5.x 9d4d9065b4) | CVE-2026-40988 |
+| saml2/saml2-service-provider/src/main/java/org/springframework/security/saml2/provider/service/web/Saml2AuthenticationTokenConverter.java | Same 1 MiB cap on the inline inflate of the REDIRECT-binding `SAMLResponse` (private nested `CappedOutputStream`; upstream 6.5.x has no such converter copy) | CVE-2026-40988 |
+| saml2/saml2-service-provider/src/test/java/org/springframework/security/saml2/provider/service/web/Saml2AuthenticationTokenConverterTests.java, authentication/Saml2AuthenticationRequestFactoryTests.java, authentication/logout/OpenSamlLogout{Request,Response}ValidatorTests.java, web/authentication/logout/OpenSamlLogoutResponseResolverTests.java, web/authentication/Saml2UtilsTests.java (new) | Regression tests: a deflated payload above 1 MiB is rejected at each REDIRECT-binding inflate site | CVE-2026-40988 |
 | web/src/main/java/org/springframework/security/web/server/savedrequest/CookieServerRequestCache.java | Ignore cookie values that are not relative paths; UTF-8 encoding | CVE-2026-41706 |
 | web/src/main/java/org/springframework/security/web/authentication/preauth/x509/SubjectX500PrincipalExtractor.java | New public API (`@since 5.7.14.1`): RDN-based (`X500Principal`/`LdapName`) principal extractor, most-specific CN or emailAddress | CVE-2026-47838 |
 | web/src/main/java/org/springframework/security/web/authentication/preauth/x509/SubjectDnX509PrincipalExtractor.java | `@Deprecated` in favour of `SubjectX500PrincipalExtractor` (as upstream 6.5.11) | CVE-2026-47838 |
@@ -40,6 +43,8 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-41706**: REDIRECT_URI cookies holding an absolute or protocol-relative URL (e.g. issued by an earlier version) are ignored, so the user lands on the default target once. New cookies hold only path and query.
 
 - **HARDEN-3**: a forged/malformed non-Base64 REDIRECT_URI cookie no longer causes HTTP 500; it is ignored. Merge after CVE-2026-41706 (same file, branch based on it).
+
+- **CVE-2026-40988**: SAML 2.0 REDIRECT-binding payloads (login `SAMLResponse`, logout request/response, AuthnRequest parsing) that inflate to more than 1 MiB are now rejected (`Saml2Exception`; `Saml2AuthenticationException` from `Saml2AuthenticationTokenConverter`) instead of being inflated without bound. Legitimate SAML messages are far below this limit; the limit is not configurable.
 
 ### Security notices
 

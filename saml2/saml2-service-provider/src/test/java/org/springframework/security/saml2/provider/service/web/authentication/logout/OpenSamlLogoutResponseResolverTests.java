@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2021 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +20,7 @@ package org.springframework.security.saml2.provider.service.web.authentication.l
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,7 @@ import org.springframework.security.saml2.provider.service.registration.TestRely
 import org.springframework.security.saml2.provider.service.web.RelyingPartyRegistrationResolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
@@ -119,6 +122,22 @@ public class OpenSamlLogoutResponseResolverTests {
 		Saml2MessageBinding binding = registration.getAssertingPartyDetails().getSingleLogoutServiceBinding();
 		LogoutResponse logoutResponse = getLogoutResponse(saml2LogoutResponse.getSamlResponse(), binding);
 		assertThat(logoutResponse.getStatus().getStatusCode().getValue()).isEqualTo(StatusCode.SUCCESS);
+	}
+
+	@Test
+	public void resolveRedirectWhenOversizedPayloadThenException() {
+		RelyingPartyRegistration registration = TestRelyingPartyRegistrations.full()
+				.singleLogoutServiceBinding(Saml2MessageBinding.REDIRECT).build();
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		byte[] b = new byte[1024 * 1024 + 1];
+		Arrays.fill(b, (byte) 56);
+		byte[] deflated = Saml2Utils.samlDeflate(new String(b, StandardCharsets.UTF_8));
+		request.setParameter(Saml2ParameterNames.SAML_REQUEST, Saml2Utils.samlEncode(deflated));
+		Authentication authentication = authentication(registration);
+		given(this.relyingPartyRegistrationResolver.resolve(any(), any())).willReturn(registration);
+		assertThatExceptionOfType(Saml2Exception.class)
+				.isThrownBy(() -> this.logoutResponseResolver.resolve(request, authentication))
+				.withStackTraceContaining("SAML payload exceeded maximum size");
 	}
 
 	private Saml2Authentication authentication(RelyingPartyRegistration registration) {
