@@ -24,6 +24,9 @@ All files changed relative to the base tag are listed here.
 | config/.../web/server/ServerHttpSecurityTests.java | Regression test: reactive default resolves the correct CN for a crafted DN | CVE-2026-47838 |
 | etc/checkstyle/header.txt | Build config: the original-authors copyright alternative also accepts `20\d\d-present` so the upstream header `2004-present` of the new class can be kept verbatim | CVE-2026-47838 |
 | web/src/main/java/org/springframework/security/web/savedrequest/CookieRequestCache.java | Ignore a REDIRECT_URI cookie that is not valid Base64 (return no saved request instead of throwing IllegalArgumentException) | HARDEN-3 |
+| web/src/main/java/org/springframework/security/web/authentication/www/DigestAuthenticationFilter.java | Compare the digest response and the nonce signature in constant time (private `isEqual` helper over `MessageDigest.isEqual`); no new public API (upstream 475af0d3db adds public `Utf8#isEqual` instead) | CVE-2026-59276 |
+| core/src/main/java/org/springframework/security/core/token/KeyBasedPersistenceTokenService.java | Compare the key signature in constant time (private `isEqual` helper; upstream bbc6273abf) | CVE-2026-59276 |
+| web/src/test/java/org/springframework/security/web/authentication/www/DigestAuthenticationFilterTests.java, core/src/test/java/org/springframework/security/core/token/KeyBasedPersistenceTokenServiceTests.java | Bytecode-level regression guards that the comparisons use `MessageDigest.isEqual` | CVE-2026-59276 |
 
 ### Behaviour changes
 
@@ -42,6 +45,8 @@ All files changed relative to the base tag are listed here.
 - **HARDEN-3**: a forged/malformed non-Base64 REDIRECT_URI cookie no longer causes HTTP 500; it is ignored. Merge after CVE-2026-41706 (same file, branch based on it).
 
 ### Security notices
+
+- **CVE-2026-59276**: no functional change for valid input; `DigestAuthenticationFilter` (digest response, nonce signature) and `KeyBasedPersistenceTokenService` (key signature) now compare in constant time. Unlike upstream no public `Utf8#isEqual` is added to `spring-security-crypto`. `CsrfChannelInterceptor` (spring-security-messaging) still uses `String.equals` for the CSRF token (not changed by upstream either).
 
 #### Security notice — CVE-2026-47838 (mitigated, not closed by default for servlet)
 

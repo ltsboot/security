@@ -1,5 +1,6 @@
 /*
  * Copyright 2002-2018 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,8 @@
 
 package org.springframework.security.core.token;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.Date;
@@ -93,6 +96,15 @@ public class KeyBasedPersistenceTokenService implements TokenService, Initializi
 		return new DefaultToken(key, creationTime, extendedInformation);
 	}
 
+	/**
+	 * Constant time comparison to prevent against timing attacks.
+	 */
+	private static boolean isEqual(String expected, String actual) {
+		byte[] expectedBytes = (expected != null) ? expected.getBytes(StandardCharsets.UTF_8) : null;
+		byte[] actualBytes = (actual != null) ? actual.getBytes(StandardCharsets.UTF_8) : null;
+		return MessageDigest.isEqual(expectedBytes, actualBytes);
+	}
+
 	private String computeKey(String serverSecret, String content) {
 		String sha512Hex = Sha512DigestUtils.shaHex(content + ":" + serverSecret);
 		String keyPayload = content + ":" + sha512Hex;
@@ -128,7 +140,7 @@ public class KeyBasedPersistenceTokenService implements TokenService, Initializi
 		// Verification
 		String content = creationTime + ":" + pseudoRandomNumber + ":" + extendedInfo.toString();
 		String expectedSha512Hex = Sha512DigestUtils.shaHex(content + ":" + serverSecret);
-		Assert.isTrue(expectedSha512Hex.equals(sha1Hex), "Key verification failure");
+		Assert.isTrue(isEqual(expectedSha512Hex, sha1Hex), "Key verification failure");
 		return new DefaultToken(key, creationTime, extendedInfo.toString());
 	}
 
