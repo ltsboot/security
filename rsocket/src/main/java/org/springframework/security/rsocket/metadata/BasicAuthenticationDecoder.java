@@ -1,5 +1,6 @@
 /*
  * Copyright 2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,8 @@
 
 package org.springframework.security.rsocket.metadata;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import org.reactivestreams.Publisher;
@@ -24,7 +27,10 @@ import reactor.core.publisher.Mono;
 
 import org.springframework.core.ResolvableType;
 import org.springframework.core.codec.AbstractDecoder;
+import org.springframework.core.codec.DecodingException;
 import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.core.io.buffer.PooledDataBuffer;
 import org.springframework.util.MimeType;
 
 /**
@@ -38,6 +44,8 @@ import org.springframework.util.MimeType;
 @Deprecated
 public class BasicAuthenticationDecoder extends AbstractDecoder<UsernamePasswordMetadata> {
 
+	private static final int MAX_IN_MEMORY_SIZE = 256 * 1024;
+
 	public BasicAuthenticationDecoder() {
 		super(UsernamePasswordMetadata.BASIC_AUTHENTICATION_MIME_TYPE);
 	}
@@ -45,33 +53,40 @@ public class BasicAuthenticationDecoder extends AbstractDecoder<UsernamePassword
 	@Override
 	public Flux<UsernamePasswordMetadata> decode(Publisher<DataBuffer> input, ResolvableType elementType,
 			MimeType mimeType, Map<String, Object> hints) {
-		return Flux.from(input).map(DataBuffer::asByteBuffer).map((byteBuffer) -> {
-			byte[] sizeBytes = new byte[4];
-			byteBuffer.get(sizeBytes);
-			int usernameSize = 4;
-			byte[] usernameBytes = new byte[usernameSize];
-			byteBuffer.get(usernameBytes);
-			byte[] passwordBytes = new byte[byteBuffer.remaining()];
-			byteBuffer.get(passwordBytes);
-			String username = new String(usernameBytes);
-			String password = new String(passwordBytes);
-			return new UsernamePasswordMetadata(username, password);
-		});
+		return Flux.from(input).map(this::decode).doOnDiscard(PooledDataBuffer.class, DataBufferUtils::release);
 	}
 
 	@Override
 	public Mono<UsernamePasswordMetadata> decodeToMono(Publisher<DataBuffer> input, ResolvableType elementType,
 			MimeType mimeType, Map<String, Object> hints) {
-		return Mono.from(input).map(DataBuffer::asByteBuffer).map((byteBuffer) -> {
-			int usernameSize = byteBuffer.getInt();
-			byte[] usernameBytes = new byte[usernameSize];
-			byteBuffer.get(usernameBytes);
-			byte[] passwordBytes = new byte[byteBuffer.remaining()];
-			byteBuffer.get(passwordBytes);
-			String username = new String(usernameBytes);
-			String password = new String(passwordBytes);
-			return new UsernamePasswordMetadata(username, password);
-		});
+		return DataBufferUtils.join(input, MAX_IN_MEMORY_SIZE).map(this::decode).doOnDiscard(PooledDataBuffer.class,
+				DataBufferUtils::release);
+	}
+
+	private UsernamePasswordMetadata decode(DataBuffer dataBuffer) {
+		try {
+			return decode(dataBuffer.asByteBuffer());
+		}
+		finally {
+			DataBufferUtils.release(dataBuffer);
+		}
+	}
+
+	private UsernamePasswordMetadata decode(ByteBuffer byteBuffer) {
+		if (byteBuffer.remaining() < Integer.BYTES) {
+			throw new DecodingException("Invalid username length");
+		}
+		int usernameSize = byteBuffer.getInt();
+		if (usernameSize < 0 || usernameSize > byteBuffer.remaining()) {
+			throw new DecodingException("Invalid username length");
+		}
+		byte[] usernameBytes = new byte[usernameSize];
+		byteBuffer.get(usernameBytes);
+		byte[] passwordBytes = new byte[byteBuffer.remaining()];
+		byteBuffer.get(passwordBytes);
+		String username = new String(usernameBytes, StandardCharsets.UTF_8);
+		String password = new String(passwordBytes, StandardCharsets.UTF_8);
+		return new UsernamePasswordMetadata(username, password);
 	}
 
 }
