@@ -58,6 +58,12 @@ All files changed relative to the base tag are listed here.
 ### Behaviour changes
 
 - **CVE-2026-59329**: `AbstractUserDetailsReactiveAuthenticationManager` now invokes `PasswordEncoder#matches` on its configured `Scheduler` even when `retrieveUser` returns empty or errors with `UsernameNotFoundException` (matching against a lazily encoded dummy password) and when pre-authentication checks fail (locked, disabled, or expired account). `UsernameNotFoundException` from `retrieveUser` is translated to `BadCredentialsException("Invalid Credentials")`, matching the empty-`Mono` case; when credentials are `null`, `PasswordEncoder#matches` is skipped and `BadCredentialsException` (or the pre-authentication exception) is returned. Tests using a mock `PasswordEncoder` on a user-not-found path must stub `encode(...)` to return a non-null string.
+| oauth2/oauth2-client/src/main/java/org/springframework/security/oauth2/client/registration/ClientRegistration.java | Remove `clientSecret` from `ClientRegistration#toString()` so client secrets are not exposed in logs or string representations (as upstream 7.0.x `60aede7fe3a4`) | CVE-2026-59400 |
+| oauth2/oauth2-client/src/test/java/org/springframework/security/oauth2/client/registration/ClientRegistrationTests.java | Regression test verifying `ClientRegistration#toString()` does not contain the client secret or `clientSecret` field | CVE-2026-59400 |
+
+### Behaviour changes
+
+- **CVE-2026-59400**: `ClientRegistration#toString()` no longer includes `clientSecret`. Applications or tests parsing `ClientRegistration#toString()` output will no longer see `, clientSecret='...'`; `getClientSecret()` is unchanged.
 
 - **CVE-2026-59270**: the embedded UnboundID LDAP server (`UnboundIdContainer`, and so `<ldap-server>`, `EmbeddedLdapServerContextSourceFactoryBean`, `ldapAuthentication().contextSource().root(...)`) now listens on the loopback address only; it is no longer reachable from other hosts. Applications (typically dev/test) that connected to it remotely must use a real LDAP server or a non-embedded setup. The hard-coded admin bind (`uid=admin,ou=system` / `secret`) is kept, as upstream; it is now only reachable locally.
 
