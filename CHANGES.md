@@ -46,6 +46,12 @@ All files changed relative to the base tag are listed here.
 ### Behaviour changes
 
 - **CVE-2026-59331**: `BasicAuthenticationDecoder` (and `BasicAuthenticationPayloadExchangeConverter`, which delegates to it) now rejects truncated (`< 4` bytes), negative, or out-of-bounds (`usernameSize > remaining`) username length prefixes with `DecodingException("Invalid username length")` before allocating the byte array, releases pooled `DataBuffer`s in `finally` / `doOnDiscard`, and joins fragmented `Flux<DataBuffer>` inputs in `decodeToMono` up to a 256 KiB cap (`DataBufferLimitException`). `BasicAuthenticationDecoder#decode` now uses the same length-validated UTF-8 decoding helper as `decodeToMono` (previously it hardcoded a 4-byte username length). Valid basic authentication payloads behave identically.
+| web/src/main/java/org/springframework/security/web/util/matcher/ELRequestMatcher.java | Evaluate SpEL expressions with `SimpleEvaluationContext.forReadOnlyDataBinding().withInstanceMethods().withRootObject(...)` instead of `StandardEvaluationContext` (as upstream 7.0.x `5d28474a5cef`) | CVE-2026-59273 |
+| web/src/test/java/org/springframework/security/web/util/matcher/ELRequestMatcherTests.java | Regression tests confirming type references (`T(...)`), `Object#getClass()`, and constructor expressions throw `SpelEvaluationException` | CVE-2026-59273 |
+
+### Behaviour changes
+
+- **CVE-2026-59273**: `ELRequestMatcher#createELContext` now uses a restricted `SimpleEvaluationContext` (`forReadOnlyDataBinding().withInstanceMethods()`) instead of `StandardEvaluationContext`. Expressions using `T(...)` type references, bean references (`@...`), constructor calls (`new ...`), or methods on `java.lang.Object` (such as `getClass()`) no longer work in `ELRequestMatcher` and now fail with `SpelEvaluationException`. Standard `ELRequestMatcherContext` instance methods (`hasIpAddress`, `hasHeader`) continue to work unchanged. Subclasses that intentionally require custom SpEL features must override `createELContext`.
 
 - **CVE-2026-59270**: the embedded UnboundID LDAP server (`UnboundIdContainer`, and so `<ldap-server>`, `EmbeddedLdapServerContextSourceFactoryBean`, `ldapAuthentication().contextSource().root(...)`) now listens on the loopback address only; it is no longer reachable from other hosts. Applications (typically dev/test) that connected to it remotely must use a real LDAP server or a non-embedded setup. The hard-coded admin bind (`uid=admin,ou=system` / `secret`) is kept, as upstream; it is now only reachable locally.
 
